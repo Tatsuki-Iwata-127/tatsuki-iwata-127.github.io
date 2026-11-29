@@ -1,0 +1,44 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXIL｜短区間の素数</title>
+<link rel="stylesheet" href="navigation.css"><style>*{box-sizing:border-box}body{max-width:960px;margin:36px auto;padding:0 18px;font:16px/1.65 system-ui;color:#172f35;background:#f6faf8}h1{line-height:1.25}label{display:inline-block;margin:0 16px 8px 0}select,input,button{font:inherit;padding:5px}button{background:#14594c;color:white;border:0;padding:7px 15px}table{border-collapse:collapse;background:white;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #cedbd7;padding:6px}.scroll{overflow:auto}caption{text-align:left;font-weight:bold}small{color:#435b59}</style>
+<nav class="site-nav" aria-label="サイト共通ナビゲーション"><a href="index.html">研究者ページ / Research</a><a href="p-vs-np.html">P≠NP入門</a><a href="circuits.html">回路研究</a><a href="comparison.html">専門別比較</a><a href="prime-windows.html" aria-current="page">素数の窓</a></nav>
+<h1>短い区間の素数を数える</h1><p>小さな素数の倍数を候補から外すと、同じ平均でも個数分布がどう変わるか。</p>
+<form id="form"><label>開始域 X <select id="base"><option>10000</option><option>100000</option><option selected>1000000</option></select></label><label>窓幅 h <input id="widthInput" type="number" min="1" max="100" value="14" required></label><button>計算する</button></form>
+<p id="summary" aria-live="polite"></p><div class="scroll" id="metrics"></div><h2>窓内の素数個数の分布</h2><small>各列は確率（%）。実測列は全開始点の度数を X で割った値。</small><div class="scroll" id="dist"></div>
+<h2>比較方法</h2><p>整数 x = X, …, 2X−1 のすべてについて (x, x+h] を数える。モデル M は M と互いに素な整数だけを候補にする。各窓の候補数を m とし、採択確率 q は実測平均÷候補数の全窓平均に合わせる。予測分布は二項分布 Bin(m,q) を全開始点について平均したもの。M=1 は全整数を候補にする。総変動距離は各個数の確率差の絶対値の合計の半分で、0 なら完全一致。</p><p>窓は重なり、平均は同じデータで調整している。表示値はこの有限範囲での記述的な比較。h=2 では実測と偶数を除く全モデルが平均を合わせるだけで一致する。</p>
+<nav class="site-nav" aria-label="サイト共通ナビゲーション"><a href="index.html">研究者ページ / Research</a><a href="p-vs-np.html">P≠NP入門</a><a href="circuits.html">回路研究</a><a href="comparison.html">専門別比較</a><a href="prime-windows.html" aria-current="page">素数の窓</a></nav>
+<script>
+function gcd(a,b){while(b){[a,b]=[b,a%b]}return a}
+function primes(limit){
+ const a=new Uint8Array(limit+1).fill(1);a[0]=a[1]=0;
+ for(let p=2;p*p<=limit;p++)if(a[p])for(let j=p*p;j<=limit;j+=p)a[j]=0;
+ return a;
+}
+function experiment(X,h){
+ const a=primes(2*X+h), counts=Array(h+1).fill(0);
+ let n=0;for(let j=1;j<=h;j++)n+=a[X+j];
+ for(let x=X;x<2*X;x++){counts[n]++;n+=a[x+h+1]-a[x+1]}
+ const observed=counts.map(c=>c/X), mean=observed.reduce((s,p,k)=>s+p*k,0);
+ const models=[1,2,6,30].map(M=>{
+  const mix=Array(h+1).fill(0);
+  for(let offset=0;offset<Math.min(M,X);offset++){
+   let m=0;for(let j=1;j<=h;j++)if(gcd(X+offset+j,M)===1)m++;
+   mix[m]+=(1+Math.floor((X-1-offset)/M))/X;
+  }
+  const q=mean/mix.reduce((s,w,m)=>s+w*m,0), probs=Array(h+1).fill(0);
+  for(let m=0;m<=h;m++)if(mix[m]){
+   let pk=(1-q)**m;
+   for(let k=0;k<=m;k++){probs[k]+=mix[m]*pk;pk*=((m-k)/(k+1))*(q/(1-q))}
+  }
+  return {label:'M='+M, probs};
+ });
+ return {mean,counts,rows:[{label:'実測',probs:observed},...models]};
+}
+function table(head,rows){return '<table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(s=>'<td>'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function render(){
+ const X=Number(base.value),h=Number(widthInput.value),{mean,counts,rows}=experiment(X,h);
+ summary.textContent=X.toLocaleString()+' 個の窓 ｜ 実測平均 '+mean.toFixed(6);
+ metrics.innerHTML=table(['モデル','分散','空の窓 (%)','総変動距離'],rows.map(({label,probs})=>[label,probs.reduce((s,p,k)=>s+p*(k-mean)**2,0).toFixed(6),(100*probs[0]).toFixed(4),(probs.reduce((s,p,k)=>s+Math.abs(p-rows[0].probs[k]),0)/2).toFixed(6)]));
+ dist.innerHTML=table(['個数','実測度数',...rows.map(r=>r.label)],counts.map((c,k)=>[k,c,...rows.map(r=>(100*r.probs[k]).toFixed(5))]));
+}
+form.onsubmit=e=>{e.preventDefault();render()};render();
+</script></html>
